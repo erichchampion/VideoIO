@@ -137,32 +137,19 @@ public class PlayerVideoOutput: NSObject, @unchecked Sendable {
         
         var hasVideoTrack: Bool = false
         let asset = playerItem.asset
-        
-        // Use async API for iOS 16.0+
-        if #available(iOS 16.0, tvOS 16.0, macOS 13.0, *) {
-            do {
-                let tracks = try await asset.load(.tracks)
-                for track in tracks {
-                    if track.mediaType == .video {
-                        hasVideoTrack = true
-                        let preferredTransform = try await track.load(.preferredTransform)
-                        self.preferredVideoTransform = preferredTransform
-                        break
-                    }
-                }
-            } catch {
-                assertionFailure("Failed to load tracks: \(error)")
-                return
-            }
-        } else {
-            // Fallback to deprecated synchronous API
-            for track in asset.tracks {
+
+        do {
+            let tracks = try await asset.load(.tracks)
+            for track in tracks {
                 if track.mediaType == .video {
                     hasVideoTrack = true
-                    self.preferredVideoTransform = track.preferredTransform
+                    self.preferredVideoTransform = try await track.load(.preferredTransform)
                     break
                 }
             }
+        } catch {
+            assertionFailure("Failed to load tracks: \(error)")
+            return
         }
         
         if !hasVideoTrack {

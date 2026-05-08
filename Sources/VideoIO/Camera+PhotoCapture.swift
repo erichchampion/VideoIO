@@ -8,12 +8,10 @@
 import Foundation
 import AVFoundation
 
-#if !os(tvOS)
-
-@available(macOS 10.15, *)
+@available(iOS 17.0, macOS 13.0, *)
 @available(macCatalyst 14.0, *)
 extension Camera {
-    
+
     @available(macCatalyst 14.0, *)
     private class PhotoCaptureDelegateHandler: NSObject, AVCapturePhotoCaptureDelegate {
         var willBeginCaptureHandler: ((AVCaptureResolvedPhotoSettings) -> Void)?
@@ -38,10 +36,10 @@ extension Camera {
         guard let photoOutput = self.photoOutput else { return }
         let handler = PhotoCaptureDelegateHandler()
         handler.willBeginCaptureHandler = willBeginCaptureHandler
-        handler.didFinishProcessingHandler = { [weak self, unowned handler] result in
+        handler.didFinishProcessingHandler = { [weak self, weak handler] result in
             didFinishProcessingHandler(result)
-            guard let strongSelf = self else { return }
-            strongSelf.photoCaptureDelegateHandlers.removeAll(where: { $0 === handler})
+            guard let strongSelf = self, let handler = handler else { return }
+            strongSelf.photoCaptureDelegateHandlers.removeAll(where: { $0 === handler })
         }
         photoOutput.capturePhoto(with: settings, delegate: handler)
         self.photoCaptureDelegateHandlers.append(handler)
@@ -52,5 +50,3 @@ extension Camera {
         self.photoOutput?.capturePhoto(with: settings, delegate: delegate)
     }
 }
-
-#endif

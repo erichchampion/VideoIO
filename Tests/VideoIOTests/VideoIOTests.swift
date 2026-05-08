@@ -2,7 +2,6 @@ import XCTest
 @testable import VideoIO
 import AVFoundation
 
-@available(iOS 16.0, tvOS 16.0, macOS 13.0, *)
 final class VideoIOTests: XCTestCase {
     
     // Find test asset - works both from command line and Xcode
@@ -167,11 +166,17 @@ final class VideoIOTests: XCTestCase {
         try audioTrack.insertTimeRange(audioTimeRange, of: originalAudioTrack, at: .zero)
         
         let expectation = XCTestExpectation()
-        // Note: AVMutableComposition.presentationVideoSize is deprecated (inherited from AVAsset)
-        // This test intentionally uses the deprecated API for backward compatibility testing
-        // swiftlint:disable:next deprecated
-        let videoSize = try XCTUnwrap(composition.presentationVideoSize)
-        let exporter = try AssetExportSession(asset: composition, outputURL: tempURL, configuration: AssetExportSession.Configuration(fileType: AssetExportSession.fileType(for: tempURL)!, videoSettings: .h264(videoSize: videoSize, averageBitRate: 3000000), audioSettings: .aac(channels: 2, sampleRate: 44100, bitRate: 96 * 1024)))
+        let videoSizeOptional = await composition.presentationVideoSize()
+        let videoSize = try XCTUnwrap(videoSizeOptional, "Failed to get presentationVideoSize from composition")
+        let exporter = try await AssetExportSession.create(
+            asset: composition,
+            outputURL: tempURL,
+            configuration: AssetExportSession.Configuration(
+                fileType: AssetExportSession.fileType(for: tempURL)!,
+                videoSettings: .h264(videoSize: videoSize, averageBitRate: 3000000),
+                audioSettings: .aac(channels: 2, sampleRate: 44100, bitRate: 96 * 1024)
+            )
+        )
         final class ProgressHolder: @unchecked Sendable {
             var overallProgress: Double = 0
             var videoProgress: Double = 0

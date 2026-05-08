@@ -129,8 +129,13 @@ public struct VideoSettings: Codable {
     }
     
     public func toDictionary() -> [String: Any] {
-        let data = try! JSONEncoder().encode(self)
-        return try! JSONSerialization.jsonObject(with: data, options: []) as! [String: Any]
+        guard let data = try? JSONEncoder().encode(self),
+              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else {
+            assertionFailure("VideoIO: Failed to serialize settings to dictionary")
+            return [:]
+        }
+        return dict
     }
     
     public static func h264(videoSize: CGSize, averageBitRate: Int? = nil) -> Self {
@@ -149,7 +154,6 @@ public struct VideoSettings: Codable {
         return videoSettings
     }
     
-    @available(macOS 10.15, *)
     public static func hevcWithAlpha(videoSize: CGSize, averageBitRate: Int? = nil) -> Self {
         var videoSettings = VideoSettings(size: videoSize, codec: .hevcWithAlpha)
         if let averageBitRate = averageBitRate {
@@ -219,8 +223,13 @@ public struct AudioSettings: Codable {
     }
     
     public func toDictionary() -> [String: Any] {
-        let data = try! JSONEncoder().encode(self)
-        return try! JSONSerialization.jsonObject(with: data, options: []) as! [String: Any]
+        guard let data = try? JSONEncoder().encode(self),
+              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else {
+            assertionFailure("VideoIO: Failed to serialize settings to dictionary")
+            return [:]
+        }
+        return dict
     }
     
     public static func aac(channels: Int, sampleRate: Double, bitRate: Int?) -> Self {

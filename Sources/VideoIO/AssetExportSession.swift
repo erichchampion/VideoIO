@@ -80,8 +80,6 @@ public class AssetExportSession: @unchecked Sendable {
     private let pauseDispatchGroup = DispatchGroup()
     private var cancelled: Bool = false
     
-    // Async factory method using modern async APIs (iOS 16.0+)
-    @available(iOS 16.0, tvOS 16.0, macOS 13.0, *)
     public static func create(asset: AVAsset, outputURL: URL, configuration: Configuration) async throws -> AssetExportSession {
         let assetCopy = asset.copy() as! AVAsset
         
@@ -131,7 +129,9 @@ public class AssetExportSession: @unchecked Sendable {
             }
             
             if let transform = inputTransform {
-                let size = CGSize(width: configuration.videoSettings[AVVideoWidthKey] as! CGFloat, height: configuration.videoSettings[AVVideoHeightKey] as! CGFloat)
+                let width  = (configuration.videoSettings[AVVideoWidthKey]  as? NSNumber).map { CGFloat($0.doubleValue) } ?? 0
+                let height = (configuration.videoSettings[AVVideoHeightKey] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 0
+                let size = CGSize(width: width, height: height)
                 let transformedSize = size.applying(transform.inverted())
                 var videoSettings = configuration.videoSettings
                 videoSettings[AVVideoWidthKey] = abs(transformedSize.width)
@@ -202,108 +202,6 @@ public class AssetExportSession: @unchecked Sendable {
         self.audioInput = audioInput
         self.duration = duration
     }
-    
-    // Legacy synchronous initializer - uses deprecated APIs for backward compatibility
-    // swiftlint:disable deprecated
-    public init(asset: AVAsset, outputURL: URL, configuration: Configuration) throws {
-        self.asset = asset.copy() as! AVAsset
-        self.configuration = configuration
-        self.outputURL = outputURL
-        
-        self.reader = try AVAssetReader(asset: self.asset)
-        self.writer = try AVAssetWriter(outputURL: outputURL, fileType: configuration.fileType)
-        self.reader.timeRange = configuration.timeRange
-        self.writer.shouldOptimizeForNetworkUse = configuration.shouldOptimizeForNetworkUse
-        self.writer.metadata = configuration.metadata
-        
-        if configuration.timeRange.duration.isValid && !configuration.timeRange.duration.isPositiveInfinity {
-            self.duration = configuration.timeRange.duration
-        } else {
-            self.duration = self.asset.duration
-        }
-        
-        let videoTracks = self.asset.tracks(withMediaType: .video)
-        if (videoTracks.count > 0) {
-            let videoOutput: AVAssetReaderOutput
-            let inputTransform: CGAffineTransform?
-            if configuration.videoComposition != nil {
-                let videoCompositionOutput = AVAssetReaderVideoCompositionOutput(videoTracks: videoTracks, videoSettings: nil)
-                videoCompositionOutput.alwaysCopiesSampleData = false
-                videoCompositionOutput.videoComposition = configuration.videoComposition
-                videoOutput = videoCompositionOutput
-                inputTransform = nil
-            } else {
-                if #available(iOS 13.0, tvOS 13.0, macOS 10.15, *) {
-                    if videoTracks.first!.hasMediaCharacteristic(.containsAlphaChannel) {
-                        videoOutput = AVAssetReaderTrackOutput(track: videoTracks.first!, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
-                    } else {
-                        videoOutput = AVAssetReaderTrackOutput(track: videoTracks.first!, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: [kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]])
-                    }
-                } else {
-                    videoOutput = AVAssetReaderTrackOutput(track: videoTracks.first!, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: [kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]])
-                }
-                videoOutput.alwaysCopiesSampleData = false
-                inputTransform = videoTracks.first!.preferredTransform
-            }
-            if self.reader.canAdd(videoOutput) {
-                self.reader.add(videoOutput)
-            } else {
-                throw Error.cannotAddVideoOutput
-            }
-            self.videoOutput = videoOutput
-            
-            let videoInput: AVAssetWriterInput
-            if let transform = inputTransform {
-                let size = CGSize(width: configuration.videoSettings[AVVideoWidthKey] as! CGFloat, height: configuration.videoSettings[AVVideoHeightKey] as! CGFloat)
-                let transformedSize = size.applying(transform.inverted())
-                var videoSettings = configuration.videoSettings
-                videoSettings[AVVideoWidthKey] = abs(transformedSize.width)
-                videoSettings[AVVideoHeightKey] = abs(transformedSize.height)
-                videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
-                videoInput.transform = transform
-            } else {
-                videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: configuration.videoSettings)
-            }
-            videoInput.expectsMediaDataInRealTime = false
-            if self.writer.canAdd(videoInput) {
-                self.writer.add(videoInput)
-            } else {
-                throw Error.cannotAddVideoInput
-            }
-            self.videoInput = videoInput
-        } else {
-            self.videoOutput = nil
-            self.videoInput = nil
-        }
-        
-        let audioTracks = self.asset.tracks(withMediaType: .audio)
-        if audioTracks.count > 0 {
-            let audioOutput = AVAssetReaderAudioMixOutput(audioTracks: audioTracks, audioSettings: nil)
-            audioOutput.alwaysCopiesSampleData = false
-            audioOutput.audioMix = configuration.audioMix
-            if self.reader.canAdd(audioOutput) {
-                self.reader.add(audioOutput)
-            } else {
-                throw Error.cannotAddAudioOutput
-            }
-            self.audioOutput = audioOutput
-            
-            let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: configuration.audioSettings)
-            audioInput.expectsMediaDataInRealTime = false
-            if self.writer.canAdd(audioInput) {
-                self.writer.add(audioInput)
-            }
-            self.audioInput = audioInput
-        } else {
-            self.audioOutput = nil
-            self.audioInput = nil
-        }
-        
-        if videoTracks.count == 0 && audioTracks.count == 0 {
-            throw Error.noTracks
-        }
-    }
-    // swiftlint:enable deprecated
     
     private func encode(from output: AVAssetReaderOutput, to input: AVAssetWriterInput) -> Bool {
         while input.isReadyForMoreMediaData {
