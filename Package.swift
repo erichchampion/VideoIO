@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "VideoIO",
-    platforms: [.iOS(.v18),.macOS(.v10_13),.tvOS(.v12)],
+    platforms: [.iOS(.v17), .macOS(.v13)],
     products: [
         // Products define the executables and libraries produced by a package, and make them visible to other packages.
         .library(

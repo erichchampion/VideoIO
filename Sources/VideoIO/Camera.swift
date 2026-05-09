@@ -8,8 +8,7 @@
 import Foundation
 import AVFoundation
 
-@available(iOS 18.0, macOS 10.15, *)
-@available(tvOS, unavailable)
+@available(iOS 17.0, macOS 13.0, *)
 @available(macCatalyst 14.0, *)
 public class Camera {
     public enum Error: Swift.Error {
@@ -30,11 +29,10 @@ public class Camera {
         public static let portraitFrontMirroredVideoOutput: Configurator = {
             var configurator = Configurator()
             configurator.videoConnectionConfigurator = { camera, connection in
-                // Set rotation angle to 0 for portrait orientation (iOS 17.0+ / macOS 14.0+)
-                if #available(iOS 17.0, macOS 14.0, *) {
+                // videoRotationAngle requires macOS 14; fall back to deprecated videoOrientation on macOS 13
+                if #available(macOS 14.0, *) {
                     connection.videoRotationAngle = 0.0
                 } else {
-                    // Fallback for older macOS versions (deprecated API)
                     connection.videoOrientation = .portrait
                 }
                 if camera.videoDevice?.position == .front {

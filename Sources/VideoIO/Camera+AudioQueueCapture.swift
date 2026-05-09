@@ -7,8 +7,7 @@
 
 import Foundation
 
-@available(iOS 18.0, macOS 10.15, *)
-@available(tvOS, unavailable)
+@available(iOS 17.0, *)
 @available(macOS, unavailable)
 @available(macCatalyst 14.0, *)
 extension Camera {

@@ -74,14 +74,6 @@ public final class MultitrackMovieRecorder: @unchecked Sendable {
         /// Parsed frame-rate hint from the client configuration.
         public var targetFrameRate: Int?
         
-        @available(*, deprecated, renamed: "init(numberOfVideoTracks:numberOfAudioTracks:shouldOptimizeForNetworkUse:)")
-        public init(videoTrackCount: Int, audioTrackCount: Int, optimizeForNetworkUse: Bool = true) {
-            numberOfVideoTracks = videoTrackCount
-            numberOfAudioTracks = audioTrackCount
-            shouldOptimizeForNetworkUse = optimizeForNetworkUse
-            targetFrameRate = nil
-        }
-        
         public init(numberOfVideoTracks: Int, numberOfAudioTracks: Int, shouldOptimizeForNetworkUse: Bool = true) {
             self.numberOfAudioTracks = numberOfAudioTracks
             self.numberOfVideoTracks = numberOfVideoTracks
@@ -170,13 +162,10 @@ public final class MultitrackMovieRecorder: @unchecked Sendable {
         guard sampleBuffers.count == self.configuration.numberOfVideoTracks else {
             throw BufferAppendingError.invalidBufferCount
         }
-        guard Set(sampleBuffers.map({ CMSampleBufferGetPresentationTimeStamp($0) }).map(\.seconds)).count == 1 else {
+        let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffers[0])
+        guard sampleBuffers.dropFirst().allSatisfy({ CMSampleBufferGetPresentationTimeStamp($0).seconds == presentationTime.seconds }) else {
             throw BufferAppendingError.differentPresentationTimeStamp
         }
-        guard sampleBuffers.count > 0 else {
-            return
-        }
-        let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffers.first!)
         // CMSampleBuffer is thread-safe for read operations and only accessed on self.queue
         // Note: sampleBuffers capture warning is expected - CMSampleBuffer is not Sendable but is thread-safe for reads
         nonisolated(unsafe) let sampleBuffersForClosure = sampleBuffers
@@ -302,13 +291,10 @@ public final class MultitrackMovieRecorder: @unchecked Sendable {
         guard sampleBuffers.count == self.configuration.numberOfAudioTracks else {
             throw BufferAppendingError.invalidBufferCount
         }
-        guard Set(sampleBuffers.map({ CMSampleBufferGetPresentationTimeStamp($0) }).map(\.seconds)).count == 1 else {
+        let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffers[0])
+        guard sampleBuffers.dropFirst().allSatisfy({ CMSampleBufferGetPresentationTimeStamp($0).seconds == presentationTime.seconds }) else {
             throw BufferAppendingError.differentPresentationTimeStamp
         }
-        guard sampleBuffers.count > 0 else {
-            return
-        }
-        let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffers.first!)
         let duration = CMSampleBufferGetDuration(sampleBuffers.first!)
         // CMSampleBuffer is thread-safe for read operations and only accessed on self.queue
         // Note: sampleBuffers capture warning is expected - CMSampleBuffer is not Sendable but is thread-safe for reads
